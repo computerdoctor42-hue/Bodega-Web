@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consulta de Facturas - Lubricadora Taribela</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-dark: #172554;
+            --secondary: #2563eb;
+            --accent: #f59e0b;
+            --bg: #eef2f6;
+            --card-bg: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            background: linear-gradient(180deg, #e2e8f0 0%, var(--bg) 220px);
+            min-height: 100vh;
+            color: var(--text);
+        }
+
+        .top-banner {
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 65%, var(--secondary) 100%);
+            color: white;
+            padding: 18px 24px;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+            border-bottom: 4px solid var(--accent);
+        }
+
+        .top-banner-inner {
+            max-width: 1160px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+
+        .brand-lockup {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .brand-logo-wrap {
+            background: #ffffff;
+            padding: 6px 12px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.2);
+        }
+
+        .brand-logo {
+            height: 44px;
+            width: auto;
+            object-fit: contain;
+            display: block;
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: 1.4rem;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+        }
+
+        .brand-subtitle {
+            margin: 3px 0 0;
+            font-size: 0.9rem;
+            color: #dbeafe;
+        }
+
+        .container {
+            max-width: 1160px;
+            margin: 28px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 14px;
+            padding: 24px;
+            box-shadow: 0 12px 24px -10px rgba(15, 23, 42, 0.12);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            margin-bottom: 22px;
+        }
+
+        .card h2 {
+            margin: 0 0 14px;
+            color: var(--primary);
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .search-bar {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .search-bar input {
+            flex: 1;
+            min-width: 240px;
+            padding: 12px 16px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text);
+            text-transform: uppercase;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .search-bar input:focus {
+            outline: none;
+            border-color: var(--secondary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+
+        .btn-search {
+            background: linear-gradient(135deg, var(--secondary) 0%, var(--primary) 100%);
+            color: white;
+            border: none;
+            padding: 12px 26px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 14px;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            box-shadow: 0 6px 14px rgba(37, 99, 235, 0.25);
+            transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+        }
+
+        .btn-search:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.32);
+        }
+
+        .btn-search:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+
+        .summary-box {
+            background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+            border: 1px solid var(--border);
+            border-left: 5px solid var(--primary);
+            padding: 16px 18px;
+            border-radius: 10px;
+        }
+
+        .summary-box.accent-border {
+            border-left-color: var(--accent);
+        }
+
+        .summary-box span {
+            display: block;
+            font-size: 0.82rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+
+        .summary-box strong {
+            font-size: 1.5rem;
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.94rem;
+            background: white;
+        }
+
+        th, td {
+            padding: 12px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background: var(--primary);
+            color: white;
+            font-weight: 600;
+            white-space: nowrap;
+            font-size: 0.86rem;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        tbody tr:nth-child(even) td {
+            background: #f8fafc;
+        }
+
+        tbody tr:hover td {
+            background: #eff6ff;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .num {
+            text-align: right;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .status-msg {
+            text-align: center;
+            padding: 28px;
+            color: var(--muted);
+            font-size: 0.95rem;
+        }
+
+        footer {
+            text-align: center;
+            padding: 26px 16px 36px;
+            color: var(--muted);
+            font-size: 0.82rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header class="top-banner">
+        <div class="top-banner-inner">
+            <div class="brand-lockup">
+                <div class="brand-logo-wrap">
+                   <img src="logo%20expertos_2912025-1.png" alt="Expertos en Mantenimiento" class="brand-logo" onerror="this.parentElement.style.display='none';">
+                </div>
+                <div>
+                    <h1 class="brand-title">Taribela Lubricadora</h1>
+                    <p class="brand-subtitle">Consulta de facturas y órdenes por placa o referencia</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="card">
+            <h2>Búsqueda de Facturas</h2>
+            <div class="search-bar">
+                <input type="text" id="txtPlaca" placeholder="Ingrese placa, bodega o guía (ej. GPB2823)" onkeydown="if(event.key==='Enter') buscarFacturas()">
+                <button id="btnConsultar" class="btn-search" onclick="buscarFacturas()">CONSULTAR</button>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="summary-grid">
+                <div class="summary-box">
+                    <span>Registros</span>
+                    <strong id="lblRegistros">0</strong>
+                </div>
+                <div class="summary-box">
+                    <span>Clientes</span>
+                    <strong id="lblClientes">0</strong>
+                </div>
+                <div class="summary-box accent-border">
+                    <span>Total Facturado</span>
+                    <strong id="lblTotal">$0.00</strong>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cliente</th>
+                            <th>Nombre</th>
+                            <th>Orden</th>
+                            <th>Factura</th>
+                            <th>Fecha</th>
+                            <th>Guía / Ref.</th>
+                            <th class="num">Total</th>
+                            <th>Operador</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyFacturas">
+                        <tr>
+                            <td colspan="8" class="status-msg">Ingrese un criterio y presione CONSULTAR.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        © 2026 - Consulta de Facturas
+    </footer>
+
+<script>
+    const VAL_URL = "https://gdyqwciwesxeqjbjlsxc.supabase.co";
+    const VAL_KEY = "sb_publishable_hQfFuxcZVkFWOfLIwh_G5A_gGiP-rFP";
+    const supabaseClient = supabase.createClient(VAL_URL, VAL_KEY);
+
+    function limpiarTexto(val) {
+        return (val ?? "").toString().trim();
+    }
+
+    function escapeHTML(str) {
+        return str.replace(/[&<>"']/g, tag => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[tag]));
+    }
+
+    async function buscarFacturas() {
+        const input = document.getElementById("txtPlaca");
+        const btn = document.getElementById("btnConsultar");
+        const filtro = limpiarTexto(input.value).toUpperCase();
+
+        if (!filtro) {
+            limpiarResultados("Por favor, ingrese una placa, bodega o guía para buscar.");
+            input.focus();
+            return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "BUSCANDO...";
+        limpiarResultados("Consultando facturas...");
+
+        try {
+            const { data, error } = await supabaseClient
+                .rpc("sp_get_facturas_por_notas", { p_notes: filtro });
+
+            if (error) throw error;
+
+            if (!data || data.length === 0) {
+                limpiarResultados("No se encontraron facturas para el criterio ingresado.");
+                return;
+            }
+
+            const filas = data.map(r => {
+                const fechaObj = r.Fecha ? new Date(r.Fecha) : null;
+                const totalNum = Number(r.Total ?? 0);
+
+                return {
+                    Cliente: limpiarTexto(r.Cliente),
+                    Nombre: limpiarTexto(r.Nombre),
+                    Orden: limpiarTexto(r.Orden),
+                    Factura: limpiarTexto(r.Factura),
+                    Fecha: fechaObj && !isNaN(fechaObj.getTime())
+                        ? fechaObj.toLocaleString("es-EC", {
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit"
+                        })
+                        : "",
+                    Guia: limpiarTexto(r.Guia),
+                    Total: isNaN(totalNum) ? 0 : totalNum,
+                    Operador: limpiarTexto(r.Operador)
+                };
+            });
+
+            renderizarTabla(filas);
+        } catch (err) {
+            limpiarResultados("Error al consultar facturas: " + escapeHTML(err.message));
+            console.error(err);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "CONSULTAR";
+        }
+    }
+
+    function limpiarResultados(mensaje) {
+        document.getElementById("lblRegistros").textContent = "0";
+        document.getElementById("lblClientes").textContent = "0";
+        document.getElementById("lblTotal").textContent = "$0.00";
+        document.getElementById("tbodyFacturas").innerHTML = `
+            <tr>
+                <td colspan="8" class="status-msg">${mensaje}</td>
+            </tr>
+        `;
+    }
+
+    function renderizarTabla(filas) {
+        const tbody = document.getElementById("tbodyFacturas");
+        let totalGeneral = 0;
+        const clientesUnicos = new Set();
+
+        tbody.innerHTML = filas.map(r => {
+            totalGeneral += r.Total;
+            if (r.Cliente !== "") {
+                clientesUnicos.add(r.Cliente);
+            }
+
+            return `
+                <tr>
+                    <td>${escapeHTML(r.Cliente)}</td>
+                    <td>${escapeHTML(r.Nombre)}</td>
+                    <td>${escapeHTML(r.Orden)}</td>
+                    <td>${escapeHTML(r.Factura)}</td>
+                    <td>${escapeHTML(r.Fecha)}</td>
+                    <td>${escapeHTML(r.Guia)}</td>
+                    <td class="num">$${r.Total.toFixed(2)}</td>
+                    <td>${escapeHTML(r.Operador)}</td>
+                </tr>
+            `;
+        }).join("");
+
+        document.getElementById("lblRegistros").textContent = filas.length.toString();
+        document.getElementById("lblClientes").textContent = clientesUnicos.size.toString();
+        document.getElementById("lblTotal").textContent = `$${totalGeneral.toFixed(2)}`;
+    }
+</script>
+
+</body>
+</html>
