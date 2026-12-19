@@ -114,7 +114,7 @@
             align-items: center;
         }
 
-        .search-bar input {
+        .search-bar input[type="text"] {
             flex: 1;
             min-width: 240px;
             padding: 12px 16px;
@@ -127,10 +127,54 @@
             transition: border-color 0.2s, box-shadow 0.2s;
         }
 
-        .search-bar input:focus {
+        .search-bar input[type="text"]:focus {
             outline: none;
             border-color: var(--secondary);
             box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+
+        .limit-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 7px 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text);
+            white-space: nowrap;
+        }
+
+        .limit-control input[type="checkbox"] {
+            width: 17px;
+            height: 17px;
+            accent-color: var(--primary);
+            cursor: pointer;
+            margin: 0;
+        }
+
+        .limit-control label {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .limit-control input[type="number"] {
+            width: 68px;
+            padding: 5px 8px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 700;
+            text-align: center;
+            color: var(--text);
+        }
+
+        .limit-control input[type="number"]:disabled {
+            background: #e2e8f0;
+            color: var(--muted);
+            cursor: not-allowed;
         }
 
         .btn-search {
@@ -496,6 +540,11 @@
             <h2>Búsqueda de Facturas</h2>
             <div class="search-bar">
                 <input type="text" id="txtPlaca" placeholder="Ingrese placa, bodega o guía (ej. GPB2823)" onkeydown="if(event.key==='Enter') buscarFacturas()">
+                <div class="limit-control" title="Mostrar los últimos registros">
+                    <input type="checkbox" id="chkLimitarRegistros" checked onchange="toggleLimiteRegistros()">
+                    <label for="chkLimitarRegistros">Últimos</label>
+                    <input type="number" id="numLimiteRegistros" min="1" max="100" value="10" onchange="normalizarLimite()">
+                </div>
                 <button id="btnConsultar" class="btn-search" onclick="buscarFacturas()">CONSULTAR</button>
             </div>
         </section>
@@ -593,9 +642,25 @@
         });
     }
 
+    function toggleLimiteRegistros() {
+        const chk = document.getElementById("chkLimitarRegistros");
+        const num = document.getElementById("numLimiteRegistros");
+        num.disabled = !chk.checked;
+    }
+
+    function normalizarLimite() {
+        const num = document.getElementById("numLimiteRegistros");
+        let val = parseInt(num.value, 10);
+        if (isNaN(val) || val < 1) val = 10;
+        if (val > 100) val = 100;
+        num.value = val;
+        return val;
+    }
+
     async function buscarFacturas() {
         const input = document.getElementById("txtPlaca");
         const btn = document.getElementById("btnConsultar");
+        const chkLimitar = document.getElementById("chkLimitarRegistros");
         const filtro = limpiarTexto(input.value).toUpperCase();
 
         if (!filtro) {
@@ -603,6 +668,8 @@
             input.focus();
             return;
         }
+
+        const limite = chkLimitar.checked ? normalizarLimite() : null;
 
         btn.disabled = true;
         btn.textContent = "BUSCANDO...";
@@ -619,8 +686,9 @@
                 return;
             }
 
-            const filas = data.map(r => {
+            let filas = data.map(r => {
                 const fechaObj = r.Fecha ? new Date(r.Fecha) : null;
+                const fechaMs = fechaObj && !isNaN(fechaObj.getTime()) ? fechaObj.getTime() : 0;
                 const totalNum = Number(r.Total ?? 0);
 
                 return {
@@ -629,6 +697,7 @@
                     Orden: limpiarTexto(r.Orden),
                     Factura: limpiarTexto(r.Factura),
                     Tipo: limpiarTexto(r.Type ?? r.Tipo ?? ""),
+                    FechaMs: fechaMs,
                     Fecha: fechaObj && !isNaN(fechaObj.getTime())
                         ? fechaObj.toLocaleString("es-EC", {
                             day: "2-digit",
@@ -643,6 +712,16 @@
                     Operador: limpiarTexto(r.Operador)
                 };
             });
+
+            // Ordenar siempre desde los últimos registros (más recientes primero)
+            filas.sort((a, b) => {
+                if (b.FechaMs !== a.FechaMs) return b.FechaMs - a.FechaMs;
+                return (Number(b.Factura) || 0) - (Number(a.Factura) || 0);
+            });
+
+            if (limite !== null) {
+                filas = filas.slice(0, limite);
+            }
 
             renderizarTabla(filas);
         } catch (err) {
