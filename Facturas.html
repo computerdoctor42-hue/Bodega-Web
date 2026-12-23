@@ -18,7 +18,7 @@
             --border: #e2e8f0;
         }
 
-* {
+- {
             box-sizing: border-box;
         }
 
@@ -613,6 +613,45 @@
     const VAL_URL = "https://gdyqwciwesxeqjbjlsxc.supabase.co";
     const VAL_KEY = "sb_publishable_hQfFuxcZVkFWOfLIwh_G5A_gGiP-rFP";
     const supabaseClient = supabase.createClient(VAL_URL, VAL_KEY);
+    const cachePayType = new Map();
+
+    async function resolverTipoPago(wayToPay) {
+        const raw = limpiarTexto(wayToPay);
+        if (!raw) return "";
+
+        const numero = Number(raw);
+        const clave = Number.isFinite(numero) ? String(numero) : raw;
+
+        if (cachePayType.has(clave)) {
+            return cachePayType.get(clave);
+        }
+
+        if (!Number.isFinite(numero)) {
+            cachePayType.set(clave, raw);
+            return raw;
+        }
+
+        try {
+            const { data, error } = await supabaseClient
+                .from("TrnPayType")
+                .select("Type, Description")
+                .eq("Type", numero)
+                .maybeSingle();
+
+            if (error) {
+                console.warn("Error consultando TrnPayType:", error.message);
+                return raw;
+            }
+
+            const desc = limpiarTexto(data?.Description);
+            const resultado = desc || raw;
+            cachePayType.set(clave, resultado);
+            return resultado;
+        } catch (err) {
+            console.warn("Excepción consultando TrnPayType:", err);
+            return raw;
+        }
+    }
 
     function limpiarTexto(val) {
         return (val ?? "").toString().trim();
@@ -808,6 +847,7 @@
 
             const cab = data.cabecera;
             const items = Array.isArray(data.items) ? data.items : [];
+            const tipoPagoTexto = await resolverTipoPago(cab.Waytopay);
 
             const subtotalCalc = Number(cab.TotalPartial ?? 0);
             const sub0Calc = Number(cab.TotalPartialNoIVA ?? 0);
@@ -879,7 +919,7 @@
 
                 <div class="invoice-footer-info">
                     <div class="footer-line-top">
-                        <div><strong>Tipo Pago:</strong> ${escapeHTML(limpiarTexto(cab.Waytopay))}</div>
+                        <div><strong>Tipo Pago:</strong> ${escapeHTML(tipoPagoTexto)}</div>
                         <div><strong>Usuario:</strong> ${escapeHTML(limpiarTexto(cab.Operator || cab.NombreVendedor))}</div>
                     </div>
                     <div><strong>Fecha In:</strong> ${escapeHTML(formatearFechaHora(cab.InvoiceDate))}</div>
