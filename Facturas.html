@@ -18,7 +18,7 @@
             --border: #e2e8f0;
         }
 
-        * {
+* {
             box-sizing: border-box;
         }
 
@@ -822,8 +822,8 @@
                     const sub = Number(it.TotalPartial ?? (qty * price));
                     return `
                         <tr>
-                            <td>${qty.toFixed(2)}</td>
                             <td>${escapeHTML(limpiarTexto(it.CodigoAuxiliar))}</td>
+                            <td>${qty.toFixed(2)}</td>
                             <td>${escapeHTML(limpiarTexto(it.Description))}</td>
                             <td class="num">${price.toFixed(2)}</td>
                             <td class="num">${sub.toFixed(2)}</td>
@@ -857,8 +857,8 @@
                 <table class="detail-table">
                     <thead>
                         <tr>
-                            <th>Cantidad</th>
                             <th>CodigoAux</th>
+                            <th>Cantidad</th>
                             <th>Descripcion</th>
                             <th class="num">Precio</th>
                             <th class="num">Subtotal</th>
